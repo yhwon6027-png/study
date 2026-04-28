@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>7반 열공 야르 - 공부 인증 & 응원</title>
+    <title>7반 열공 야르 - 실시간 저장소</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- React & ReactDOM -->
@@ -11,21 +11,21 @@
     <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
     <!-- Babel for JSX -->
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Canvas Confetti -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
-        body { font-family: 'Inter', sans-serif; }
-        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
         .animate-slide-up { animation: slideUp 0.5s ease-out forwards; }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
         @keyframes loading-bar { from { width: 100%; } to { width: 0%; } }
         .animate-loading { animation: loading-bar 3s linear forwards; }
-        @keyframes flyAcross { 0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate(var(--drift), -900px) rotate(var(--rot)) scale(0.1); opacity: 0; } }
-        .animate-airplane { animation: flyAcross var(--dur) ease-in forwards; animation-delay: var(--delay); }
-        @keyframes boomerangFly { 0% { transform: translate(0, 0) rotate(0deg) scale(1); } 30% { transform: translate(-150px, -400px) rotate(-90deg) scale(3); } 60% { transform: translate(150px, -600px) rotate(180deg) scale(1.5); } 85% { transform: translate(50px, -100px) rotate(320deg) scale(0.8); } 100% { transform: translate(0, 0) rotate(360deg) scale(1); } }
-        .animate-boomerang { animation: boomerangFly 1.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards; }
         .gold-gradient { background: linear-gradient(135deg, #FFD700, #FFA500); }
         .silver-gradient { background: linear-gradient(135deg, #C0C0C0, #8E8E8E); }
         .bronze-gradient { background: linear-gradient(135deg, #CD7F32, #A0522D); }
@@ -37,6 +37,13 @@
     <div id="root"></div>
 
     <script type="text/babel">
+        // Firebase Configuration
+        const firebaseConfig = JSON.parse(__firebase_config);
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'class-7-study';
+
         const { useState, useEffect, useMemo, useRef } = React;
         const { 
             Camera, Send, Award, BookOpen, MessageSquare, 
@@ -45,68 +52,94 @@
         } = lucide;
 
         const App = () => {
+            const [user, setUser] = useState(null);
             const [activeTab, setActiveTab] = useState('home');
-            const hipStudyPhrases = [
-                "오늘도 찢었다. 내 공부량 실화냐? 🔥",
-                "내 라이벌은 어제의 나뿐. 한 걸음 더 간다.",
-                "펜은 칼보다 강하고 내 집중력은 방탄이다. 🛡️",
-                "잠은 죽어서 자라? 아니, 난 성공하려고 안 자는 거임.",
-                "이게 바로 7반의 클래스. 공부로 압도한다.",
-                "집중력 무엇? 뇌가 지금 풀가동 중임. 🧠",
-                "노력은 배신 안 해. 결과로 증명한다.",
-                "방해 금지. 지금 내 미래 빌드업 중임. 🚧",
-                "다들 놀 때 난 목표를 쏜다. 🎯",
-                "공부 습관 성형 중. 어제보다 더 나은 나."
-            ];
-
-            const [studyLogs, setStudyLogs] = useState([
-                { id: 1, studentId: '30701', name: '김철수', studyTime: '05:30', minutes: 330, caption: "오늘도 찢었다. 내 공부량 실화냐? 🔥", image: 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800&auto=format&fit=crop', reactions: { focus: 8, exam: 5, winner: 3 }, date: '2024-04-27' },
-                { id: 2, studentId: '30712', name: '이영희', studyTime: '03:20', minutes: 200, caption: "집중력 무엇? 뇌가 지금 풀가동 중임. 🧠", image: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=800&auto=format&fit=crop', reactions: { focus: 12, exam: 10, winner: 2 }, date: '2024-04-27' }
-            ]);
-            
-            const [cheers, setCheers] = useState([
-                { id: 1, name: '담임선생님', message: '7반 친구들, 정성이 담긴 노력은 절대 배신하지 않아! 오늘도 화이팅!', time: '오전 08:30' },
-                { id: 2, name: '익명', message: '졸려도 조금만 참자! 우리 다 같이 목표 점수 받자!', time: '오후 01:15' }
-            ]);
-
+            const [studyLogs, setStudyLogs] = useState([]);
+            const [cheers, setCheers] = useState([]);
             const [newLog, setNewLog] = useState({ studentId: '', name: '', studyTime: '', image: null });
             const [newCheer, setNewCheer] = useState('');
             const [nickname, setNickname] = useState('');
-            const [isSending, setIsSending] = useState(false);
             const [showSuccessModal, setShowSuccessModal] = useState(false);
             const [randomMessage, setRandomMessage] = useState('');
-            const [flyingPlanes, setFlyingPlanes] = useState([]);
             const fileInputRef = useRef(null);
             const chatEndRef = useRef(null);
+
+            // 1. Authentication
+            useEffect(() => {
+                const initAuth = async () => {
+                    try {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await auth.signInWithCustomToken(__initial_auth_token);
+                        } else {
+                            await auth.signInAnonymously();
+                        }
+                    } catch (e) {
+                        console.error("Auth Error", e);
+                    }
+                };
+                initAuth();
+                return auth.onAuthStateChanged(setUser);
+            }, []);
+
+            // 2. Real-time Data Sync
+            useEffect(() => {
+                if (!user) return;
+
+                // Sync Study Logs
+                const studyRef = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('studyLogs');
+                const unsubscribeLogs = studyRef.onSnapshot((snapshot) => {
+                    const logs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    // Sort by timestamp desc (newest first)
+                    setStudyLogs(logs.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)));
+                }, (err) => console.error("Firestore Error Logs", err));
+
+                // Sync Cheers
+                const cheerRef = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('cheers');
+                const unsubscribeCheers = cheerRef.onSnapshot((snapshot) => {
+                    const msgs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    setCheers(msgs.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0)));
+                }, (err) => console.error("Firestore Error Cheers", err));
+
+                return () => {
+                    unsubscribeLogs();
+                    unsubscribeCheers();
+                };
+            }, [user]);
 
             useEffect(() => {
                 if (activeTab === 'cheer') chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
             }, [cheers, activeTab]);
 
-            const rankings = useMemo(() => [...studyLogs].sort((a, b) => b.minutes - a.minutes).slice(0, 3), [studyLogs]);
+            const rankings = useMemo(() => {
+                const today = new Date().toISOString().split('T')[0];
+                return [...studyLogs]
+                    .filter(log => log.date === today)
+                    .sort((a, b) => b.minutes - a.minutes)
+                    .slice(0, 3);
+            }, [studyLogs]);
 
-            const triggerAirplaneBurst = () => {
-                const newPlanes = Array.from({ length: 12 }).map((_, i) => ({
-                    id: Date.now() + i, left: Math.random() * 80 + 10, delay: Math.random() * 0.3,
-                    duration: 1.2 + Math.random() * 1.5, size: 15 + Math.random() * 25,
-                    rotate: Math.random() * 360, drift: (Math.random() - 0.5) * 300
-                }));
-                setFlyingPlanes(newPlanes);
-                setTimeout(() => setFlyingPlanes([]), 3000); 
-            };
-
-            const triggerEmojiBurst = (emoji) => {
-                const shape = confetti.shapeFromText({ text: emoji, scalar: 2 });
-                confetti({ shapes: [shape], particleCount: 20, spread: 60, origin: { y: 0.7 } });
-            };
-
-            const handleReaction = (logId, type, emoji) => {
-                setStudyLogs(studyLogs.map(log => log.id === logId ? { ...log, reactions: { ...log.reactions, [type]: (log.reactions[type] || 0) + 1 } } : log));
-                triggerEmojiBurst(emoji);
+            const handleReaction = async (logId, type) => {
+                if (!user) return;
+                const logRef = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('studyLogs').doc(logId);
+                
+                // Firestore doesn't support complex nested updates easily without FieldValue, 
+                // so we fetch and update for simplicity in this demo
+                const doc = await logRef.get();
+                if (doc.exists) {
+                    const data = doc.data();
+                    const currentReactions = data.reactions || {};
+                    await logRef.update({
+                        [`reactions.${type}`]: (currentReactions[type] || 0) + 1
+                    });
+                }
+                
+                const emojiMap = { focus: '🔥', exam: '💯', winner: '🏆' };
+                const shape = confetti.shapeFromText({ text: emojiMap[type], scalar: 2 });
+                confetti({ shapes: [shape], particleCount: 15, spread: 60, origin: { y: 0.7 } });
             };
 
             const parseTimeToMinutes = (timeStr) => {
-                if (!timeStr.includes(':')) return 0;
+                if (!timeStr.includes(':')) return parseInt(timeStr) || 0;
                 const [hours, mins] = timeStr.split(':').map(val => parseInt(val) || 0);
                 return (hours * 60) + mins;
             };
@@ -120,98 +153,117 @@
                 }
             };
 
-            const handleStudySubmit = (e) => {
+            const handleStudySubmit = async (e) => {
                 e.preventDefault();
-                if (!newLog.studentId || !newLog.name || !newLog.studyTime) return;
-                const randomCaption = hipStudyPhrases[Math.floor(Math.random() * hipStudyPhrases.length)];
+                if (!newLog.studentId || !newLog.name || !newLog.studyTime || !user) return;
+
+                const phrases = ["오늘도 찢었다! 🔥", "뇌가 풀가동 중임 🧠", "내 미래 빌드업 중 🚧", "노력은 배신 안 해 ✨"];
+                const caption = phrases[Math.floor(Math.random() * phrases.length)];
+                
                 const logEntry = {
-                    id: Date.now(), ...newLog, minutes: parseTimeToMinutes(newLog.studyTime),
-                    caption: randomCaption, image: newLog.image || 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?w=800&auto=format&fit=crop',
-                    reactions: { focus: 0, exam: 0, winner: 0 }, date: new Date().toISOString().split('T')[0]
+                    studentId: newLog.studentId,
+                    name: newLog.name,
+                    studyTime: newLog.studyTime,
+                    minutes: parseTimeToMinutes(newLog.studyTime),
+                    caption: caption,
+                    image: newLog.image || 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?w=400',
+                    reactions: { focus: 0, exam: 0, winner: 0 },
+                    date: new Date().toISOString().split('T')[0],
+                    timestamp: Date.now(),
+                    uid: user.uid
                 };
-                setStudyLogs([logEntry, ...studyLogs]);
-                confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
-                setRandomMessage(randomCaption);
+
+                await db.collection('artifacts').doc(appId).collection('public').doc('data').collection('studyLogs').add(logEntry);
+                
+                confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+                setRandomMessage(caption);
                 setShowSuccessModal(true);
                 setNewLog({ studentId: '', name: '', studyTime: '', image: null });
                 setTimeout(() => { setShowSuccessModal(false); setActiveTab('home'); }, 3000);
             };
 
-            const handleCheerSubmit = (e) => {
+            const handleCheerSubmit = async (e) => {
                 e.preventDefault();
-                if (!newCheer.trim() || isSending) return;
-                setIsSending(true);
-                triggerAirplaneBurst();
+                if (!newCheer.trim() || !user) return;
+
                 const cheerEntry = {
-                    id: Date.now(), name: nickname.trim() || '익명 친구', message: newCheer,
-                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    name: nickname.trim() || '익명 친구',
+                    message: newCheer,
+                    timestamp: Date.now(),
+                    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                    uid: user.uid
                 };
-                setTimeout(() => { setCheers([...cheers, cheerEntry]); setNewCheer(''); setIsSending(false); }, 1200);
+
+                await db.collection('artifacts').doc(appId).collection('public').doc('data').collection('cheers').add(cheerEntry);
+                setNewCheer('');
             };
 
-            return (
-                <div className="flex flex-col h-screen max-w-md mx-auto bg-indigo-50/40 shadow-2xl overflow-hidden relative text-gray-900">
-                    <div className="fixed inset-0 pointer-events-none z-[60] overflow-hidden">
-                        {flyingPlanes.map(plane => (
-                            <div key={plane.id} className="absolute bottom-[-50px] animate-airplane" style={{ left: `${plane.left}%`, '--dur': `${plane.duration}s`, '--delay': `${plane.delay}s`, '--drift': `${plane.drift}px`, '--rot': `${plane.rotate}deg`, }}>
-                                <i data-lucide="send" style={{ width: plane.size, height: plane.size, color: 'rgba(250, 204, 21, 0.6)', transform: 'rotate(-45deg)' }}></i>
-                            </div>
-                        ))}
-                    </div>
+            if (!user) return (
+                <div className="flex flex-col items-center justify-center h-screen bg-indigo-900 text-white p-10 text-center">
+                    <div className="animate-spin mb-4"><i data-lucide="sparkles" className="w-12 h-12 text-yellow-400"></i></div>
+                    <h2 className="text-xl font-black">7반 서버에 접속 중...</h2>
+                    <p className="text-indigo-300 text-sm mt-2">잠시만 기다려 주세요!</p>
+                </div>
+            );
 
-                    <header className="bg-black px-6 py-3 flex justify-between items-center sticky top-0 z-30 shadow-lg">
+            return (
+                <div className="flex flex-col h-screen max-w-md mx-auto bg-slate-50 shadow-2xl overflow-hidden relative">
+                    <header className="bg-white px-6 py-4 flex justify-between items-center sticky top-0 z-30 border-b border-slate-200">
                         <div>
-                            <p className="text-[9px] font-bold text-indigo-400 uppercase tracking-widest leading-tight">Grade 3 Class 7</p>
-                            <h1 className="text-xl font-black text-white flex items-center gap-1 tracking-tighter italic">7반 열공 야르</h1>
+                            <p className="text-[10px] font-black text-indigo-500 uppercase tracking-widest">3학년 7반</p>
+                            <h1 className="text-xl font-black text-slate-900 italic tracking-tighter">열공 야르 🚀</h1>
                         </div>
-                        <div className="bg-white/10 p-1.5 rounded-full relative">
-                            <i data-lucide="trophy" style={{ width: '16px', height: '16px', color: '#facc15' }}></i>
-                            <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[7px] font-bold px-1 rounded-full border border-black">TOP</span>
-                        </div>
+                        <div className="bg-indigo-50 p-2 rounded-full"><i data-lucide="trophy" className="w-5 h-5 text-yellow-500"></i></div>
                     </header>
 
-                    <main className="flex-1 overflow-y-auto pb-24 relative z-10">
+                    <main className="flex-1 overflow-y-auto pb-24 scrollbar-hide">
                         {activeTab === 'home' && (
-                            <div className="p-5 space-y-6">
-                                <section className="bg-gray-900 rounded-[2rem] p-6 text-white shadow-2xl">
-                                    <div className="flex items-center gap-2 mb-4"><i data-lucide="crown" style={{width: '16px', height: '16px', color: '#facc15'}}></i><h2 className="text-xs font-black tracking-tight uppercase">Real-time Ranking</h2></div>
-                                    <div className="grid grid-cols-3 gap-3 items-end px-2">
-                                        <div className="flex flex-col items-center">
-                                            <div className="text-[10px] font-bold text-gray-400 mb-1 truncate w-full text-center">{rankings[1]?.name || '-'}</div>
-                                            <div className="silver-gradient w-full h-14 rounded-t-xl flex items-center justify-center relative shadow-lg"><span className="text-xl font-black text-white/40">2</span></div>
-                                            <div className="text-[9px] mt-1 font-bold text-gray-300">{rankings[1]?.studyTime || '-'}</div>
-                                        </div>
-                                        <div className="flex flex-col items-center">
-                                            <i data-lucide="sparkles" style={{width: '12px', height: '12px', color: '#facc15'}} className="mb-1 animate-pulse"></i>
-                                            <div className="text-[11px] font-black text-white mb-1 truncate w-full text-center">{rankings[0]?.name || '-'}</div>
-                                            <div className="gold-gradient w-full h-20 rounded-t-xl flex items-center justify-center relative shadow-xl"><span className="text-2xl font-black text-white/40">1</span></div>
-                                            <div className="text-[10px] mt-1 font-black text-yellow-400">{rankings[0]?.studyTime || '-'}</div>
-                                        </div>
-                                        <div className="flex flex-col items-center">
-                                            <div className="text-[10px] font-bold text-gray-400 mb-1 truncate w-full text-center">{rankings[2]?.name || '-'}</div>
-                                            <div className="bronze-gradient w-full h-10 rounded-t-xl flex items-center justify-center relative shadow-lg"><span className="text-lg font-black text-white/40">3</span></div>
-                                            <div className="text-[9px] mt-1 font-bold text-gray-300">{rankings[2]?.studyTime || '-'}</div>
-                                        </div>
-                                    </div>
-                                </section>
-                                <section className="space-y-5">
-                                    <div className="flex justify-between items-center px-1"><h2 className="text-lg font-black text-gray-800">피드 탐색</h2><span className="text-[10px] bg-white border border-indigo-100 text-indigo-400 font-black px-3 py-1 rounded-full uppercase tracking-tighter">Recent Activity</span></div>
-                                    {studyLogs.map((log, index) => (
-                                        <div key={log.id} className="bg-white/95 backdrop-blur-sm rounded-[2rem] shadow-sm border border-indigo-100/30 overflow-hidden animate-slide-up" style={{ animationDelay: `${index * 0.1}s` }}>
-                                            <div className="px-5 py-4 flex items-center justify-between">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="w-10 h-10 rounded-2xl bg-indigo-600 flex items-center justify-center text-white font-bold shadow-lg">{log.studentId.slice(-2)}</div>
-                                                    <div><p className="text-sm font-bold text-gray-900">{log.name}</p><p className="text-[10px] text-gray-400 font-medium">순공 {log.studyTime} • {log.date}</p></div>
+                            <div className="p-4 space-y-6">
+                                {/* Rankings */}
+                                <section className="bg-slate-900 rounded-3xl p-6 text-white shadow-xl">
+                                    <h2 className="text-xs font-black text-yellow-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                                        <i data-lucide="crown" className="w-4 h-4"></i> 오늘의 공부 왕
+                                    </h2>
+                                    <div className="flex justify-around items-end h-24">
+                                        {rankings.length > 0 ? rankings.map((r, i) => (
+                                            <div key={r.id} className="flex flex-col items-center w-1/3">
+                                                <span className="text-[10px] font-bold mb-1 truncate w-full text-center">{r.name}</span>
+                                                <div className={`${i === 0 ? 'gold-gradient h-16' : i === 1 ? 'silver-gradient h-12' : 'bronze-gradient h-8'} w-10 rounded-t-lg flex items-center justify-center shadow-lg`}>
+                                                    <span className="text-xs font-black text-white/50">{i + 1}</span>
                                                 </div>
                                             </div>
-                                            <div className="px-5 pb-2">
-                                                <img src={log.image} alt="Study" className="w-full aspect-[4/3] object-cover rounded-2xl shadow-sm" />
-                                                {log.caption && <div className="px-1 mt-3"><p className="text-xs font-black text-indigo-600 leading-relaxed italic">"{log.caption}"</p></div>}
+                                        )) : <p className="text-slate-500 text-[10px] pb-4">오늘의 첫 인증을 기다려요!</p>}
+                                    </div>
+                                </section>
+
+                                {/* Feeds */}
+                                <section className="space-y-4">
+                                    <div className="flex justify-between items-center px-1">
+                                        <h2 className="text-lg font-black text-slate-800">최근 피드</h2>
+                                        <span className="text-[10px] font-black text-indigo-500 bg-indigo-50 px-3 py-1 rounded-full uppercase">LIVE</span>
+                                    </div>
+                                    {studyLogs.length === 0 ? (
+                                        <div className="text-center py-20 text-slate-400">
+                                            <i data-lucide="book-open" className="w-10 h-10 mx-auto mb-2 opacity-20"></i>
+                                            <p className="text-xs font-bold italic">아직 인증이 없어요. 1호가 되어보세요!</p>
+                                        </div>
+                                    ) : studyLogs.map((log) => (
+                                        <div key={log.id} className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm animate-slide-up">
+                                            <div className="p-4 flex items-center gap-3 border-b border-slate-50">
+                                                <div className="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center font-black text-xs">{log.studentId.slice(-2)}</div>
+                                                <div>
+                                                    <p className="text-sm font-black text-slate-900">{log.name}</p>
+                                                    <p className="text-[10px] text-slate-400 font-bold">{log.studyTime} • {log.date}</p>
+                                                </div>
                                             </div>
-                                            <div className="p-5 pt-3 flex flex-wrap gap-2">
-                                                <button onClick={() => handleReaction(log.id, 'focus', '🔥')} className="flex items-center gap-1.5 bg-orange-50 text-orange-600 px-3 py-1.5 rounded-full border border-orange-100 shadow-sm active:scale-90"><span className="text-xs font-bold">🔥 열공 {log.reactions.focus}</span></button>
-                                                <button onClick={() => handleReaction(log.id, 'exam', '💯')} className="flex items-center gap-1.5 bg-blue-50 text-blue-600 px-3 py-1.5 rounded-full border border-blue-100 shadow-sm active:scale-90"><span className="text-xs font-bold">💯 100점 각 {log.reactions.exam}</span></button>
-                                                <button onClick={() => handleReaction(log.id, 'winner', '🏆')} className="flex items-center gap-1.5 bg-yellow-50 text-yellow-600 px-3 py-1.5 rounded-full border border-yellow-100 shadow-sm active:scale-90"><span className="text-xs font-bold">🏆 1등 가자 {log.reactions.winner}</span></button>
+                                            <img src={log.image} className="w-full aspect-[4/3] object-cover" />
+                                            <div className="p-4">
+                                                <p className="text-xs font-bold text-indigo-600 mb-4 italic">"{log.caption}"</p>
+                                                <div className="flex gap-2">
+                                                    <button onClick={() => handleReaction(log.id, 'focus')} className="bg-slate-50 border border-slate-100 rounded-full px-3 py-1.5 text-[10px] font-black text-slate-600 hover:bg-orange-50 active:scale-95 transition-all">🔥 {log.reactions?.focus || 0}</button>
+                                                    <button onClick={() => handleReaction(log.id, 'exam')} className="bg-slate-50 border border-slate-100 rounded-full px-3 py-1.5 text-[10px] font-black text-slate-600 hover:bg-blue-50 active:scale-95 transition-all">💯 {log.reactions?.exam || 0}</button>
+                                                    <button onClick={() => handleReaction(log.id, 'winner')} className="bg-slate-50 border border-slate-100 rounded-full px-3 py-1.5 text-[10px] font-black text-slate-600 hover:bg-yellow-50 active:scale-95 transition-all">🏆 {log.reactions?.winner || 0}</button>
+                                                </div>
                                             </div>
                                         </div>
                                     ))}
@@ -220,43 +272,42 @@
                         )}
 
                         {activeTab === 'study' && (
-                            <div className="p-5 animate-slide-up">
-                                <div className="bg-white rounded-[2rem] shadow-xl overflow-hidden border border-indigo-50">
-                                    <div className="bg-yellow-400 p-5"><h2 className="text-3xl font-black text-black mb-1 flex items-center gap-2 italic tracking-tighter">공부 인증 올리기</h2></div>
-                                    <form onSubmit={handleStudySubmit} className="p-6 space-y-5">
+                            <div className="p-6 animate-slide-up">
+                                <div className="bg-white rounded-3xl p-6 shadow-xl border border-slate-100 space-y-6">
+                                    <div className="flex items-center gap-3 mb-2">
+                                        <div className="bg-indigo-600 p-2 rounded-2xl text-white"><i data-lucide="camera" className="w-6 h-6"></i></div>
+                                        <h2 className="text-2xl font-black italic tracking-tighter">공부 인증</h2>
+                                    </div>
+                                    <form onSubmit={handleStudySubmit} className="space-y-4">
                                         <div>
-                                            <label className="block text-[10px] font-black text-indigo-400 uppercase tracking-wider mb-1.5">학번 선택</label>
-                                            <select className="w-full bg-indigo-50/50 border-none rounded-xl px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500" value={newLog.studentId} onChange={(e) => setNewLog({...newLog, studentId: e.target.value})} required>
-                                                <option value="">학번을 선택하세요</option>
+                                            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 ml-1">학번 선택</label>
+                                            <select className="w-full bg-slate-50 border-none rounded-2xl px-4 py-4 text-sm font-bold outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500" value={newLog.studentId} onChange={(e) => setNewLog({...newLog, studentId: e.target.value})} required>
+                                                <option value="">번호를 선택하세요</option>
                                                 {[...Array(30)].map((_, i) => (<option key={i} value={`307${String(i+1).padStart(2, '0')}`}>307{String(i+1).padStart(2, '0')}</option>))}
                                             </select>
                                         </div>
                                         <div>
-                                            <label className="block text-[10px] font-black text-indigo-400 uppercase tracking-wider mb-1.5">이름</label>
-                                            <input type="text" className="w-full bg-indigo-50/50 border-none rounded-xl px-4 py-3 text-sm font-medium" placeholder="이름 입력" value={newLog.name} onChange={(e) => setNewLog({...newLog, name: e.target.value})} required />
+                                            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 ml-1">이름</label>
+                                            <input type="text" className="w-full bg-slate-50 border-none rounded-2xl px-4 py-4 text-sm font-bold outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500" placeholder="이름 입력" value={newLog.name} onChange={(e) => setNewLog({...newLog, name: e.target.value})} required />
                                         </div>
                                         <div>
-                                            <label className="block text-[10px] font-black text-indigo-400 uppercase tracking-wider mb-1.5">순공 시간</label>
-                                            <input type="text" className="w-full bg-indigo-50/50 border-none rounded-xl px-4 py-3 text-sm font-medium" placeholder="예: 05:30" value={newLog.studyTime} onChange={(e) => setNewLog({...newLog, studyTime: e.target.value})} required />
-                                        </div>
-                                        <div>
-                                            <label className="block text-[10px] font-black text-indigo-400 uppercase tracking-wider mb-2">공부 인증 사진</label>
-                                            <input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleImageChange} />
-                                            {newLog.image ? (
-                                                <div className="relative w-full aspect-video rounded-xl overflow-hidden border-2 border-indigo-100 shadow-inner group">
-                                                    <img src={newLog.image} alt="Preview" className="w-full h-full object-cover" />
-                                                    <button type="button" onClick={() => setNewLog({...newLog, image: null})} className="absolute top-2 right-2 bg-black/50 text-white p-1 rounded-full backdrop-blur-sm"><X size={16} /></button>
-                                                </div>
-                                            ) : (
-                                                <button type="button" onClick={() => fileInputRef.current?.click()} className="w-full aspect-video rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/30 flex flex-col items-center justify-center gap-2 text-indigo-400 hover:bg-indigo-50">
-                                                    <i data-lucide="image" style={{width: '32px', height: '32px'}}></i>
-                                                    <span className="text-xs font-bold uppercase tracking-tighter">사진 첨부하기</span>
-                                                </button>
-                                            )}
+                                            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 ml-1">오늘의 순공 (시간:분)</label>
+                                            <input type="text" className="w-full bg-slate-50 border-none rounded-2xl px-4 py-4 text-sm font-bold outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-500" placeholder="04:20" value={newLog.studyTime} onChange={(e) => setNewLog({...newLog, studyTime: e.target.value})} required />
                                         </div>
                                         <div className="pt-2">
-                                            <button type="submit" className="w-full bg-yellow-400 text-black font-black py-4 rounded-xl shadow-xl active:scale-[0.98] flex items-center justify-center gap-2">노력의 땀방울 인증하기</button>
-                                            <p className="text-center mt-4 text-xs font-bold text-gray-500 leading-relaxed px-4 animate-pulse">당신의 노력이 결실을 맺을 거예요.<br/>오늘 하루도 정말 고생 많았어요! ✨</p>
+                                            <input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleImageChange} />
+                                            {newLog.image ? (
+                                                <div className="relative rounded-2xl overflow-hidden border-2 border-slate-100 shadow-inner group mb-4">
+                                                    <img src={newLog.image} className="w-full aspect-video object-cover" />
+                                                    <button type="button" onClick={() => setNewLog({...newLog, image: null})} className="absolute top-2 right-2 bg-black/50 text-white p-2 rounded-full backdrop-blur-md"><i data-lucide="x" className="w-4 h-4"></i></button>
+                                                </div>
+                                            ) : (
+                                                <button type="button" onClick={() => fileInputRef.current?.click()} className="w-full aspect-video rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50 flex flex-col items-center justify-center gap-2 text-slate-400 hover:bg-slate-100 transition-colors mb-4">
+                                                    <i data-lucide="image" className="w-8 h-8 opacity-50"></i>
+                                                    <span className="text-[10px] font-black uppercase tracking-tighter">사진 선택하기</span>
+                                                </button>
+                                            )}
+                                            <button type="submit" className="w-full bg-indigo-600 text-white font-black py-4 rounded-3xl shadow-xl shadow-indigo-100 active:scale-95 transition-all">인증 완료!</button>
                                         </div>
                                     </form>
                                 </div>
@@ -264,51 +315,48 @@
                         )}
 
                         {activeTab === 'cheer' && (
-                            <div className="flex flex-col h-full p-4 animate-slide-up">
-                                <div className="bg-yellow-50 rounded-[2.5rem] shadow-2xl flex-1 flex flex-col overflow-hidden border border-yellow-100 relative">
-                                    <div className="p-6 border-b border-yellow-100 bg-white/80 backdrop-blur-md sticky top-0 z-20 flex justify-between items-center">
-                                        <div><h2 className="text-xl font-black text-black flex items-center gap-2 tracking-tighter italic">응원 게시판</h2><p className="text-[10px] text-gray-400 font-black mt-1 uppercase tracking-widest">7반 전용 채널</p></div>
-                                        <div className="bg-black text-white text-[9px] px-2 py-1 rounded-full font-black animate-pulse">LIVE</div>
-                                    </div>
-                                    <div className="flex-1 overflow-y-auto p-6 space-y-6 scrollbar-hide">
-                                        {cheers.map(cheer => (
-                                            <div key={cheer.id} className="flex flex-col max-w-[85%] self-start animate-slide-up">
-                                                <span className="text-[10px] font-black text-gray-500 mb-1.5 ml-2 uppercase tracking-tighter">{cheer.name}</span>
-                                                <div className="bg-black rounded-2xl rounded-tl-none p-4 shadow-xl"><p className="text-sm text-white leading-relaxed font-black tracking-tight">{cheer.message}</p></div>
-                                                <span className="text-[9px] text-gray-400 mt-1.5 ml-2 font-bold">{cheer.time}</span>
+                            <div className="flex flex-col h-full bg-slate-50">
+                                <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-hide">
+                                    {cheers.length === 0 ? (
+                                        <p className="text-center py-20 text-slate-300 text-xs italic font-bold">친구들에게 첫 응원을 남겨보세요!</p>
+                                    ) : cheers.map(cheer => (
+                                        <div key={cheer.id} className={`flex flex-col max-w-[85%] ${cheer.uid === user.uid ? 'self-end items-end' : 'self-start items-start'}`}>
+                                            <span className="text-[9px] font-black text-slate-400 mb-1 px-2">{cheer.name}</span>
+                                            <div className={`${cheer.uid === user.uid ? 'bg-indigo-600 text-white rounded-l-2xl rounded-tr-2xl' : 'bg-white text-slate-900 border border-slate-200 rounded-r-2xl rounded-tl-2xl'} p-3 shadow-sm`}>
+                                                <p className="text-sm font-bold leading-tight">{cheer.message}</p>
                                             </div>
-                                        ))}
-                                        <div ref={chatEndRef} />
-                                    </div>
-                                    <div className="p-4 bg-white/90 border-t border-yellow-100 space-y-3 z-30">
-                                        <input type="text" className="w-full bg-gray-50 border border-gray-100 rounded-lg px-4 py-1.5 text-[11px] font-bold text-gray-700 outline-none" placeholder="닉네임 입력" value={nickname} onChange={(e) => setNickname(e.target.value)} />
-                                        <form onSubmit={handleCheerSubmit} className="flex gap-2">
-                                            <input type="text" className="flex-1 bg-gray-100 border-none rounded-xl px-5 py-3 text-sm font-bold text-black outline-none" placeholder="응원을 전하세요!" value={newCheer} onChange={(e) => setNewCheer(e.target.value)} />
-                                            <button type="submit" disabled={isSending} className="relative bg-black text-white p-3 rounded-xl shadow-lg min-w-[50px] flex items-center justify-center">
-                                                <div className={`${isSending ? 'animate-boomerang' : ''}`}><i data-lucide="send" style={{width: '20px', height: '20px', transform: 'rotate(-45deg)'}}></i></div>
-                                            </button>
-                                        </form>
-                                    </div>
+                                            <span className="text-[8px] text-slate-300 mt-1 px-1 font-medium">{cheer.time}</span>
+                                        </div>
+                                    ))}
+                                    <div ref={chatEndRef} />
+                                </div>
+                                <div className="p-4 bg-white border-t border-slate-100 space-y-2 sticky bottom-0">
+                                    <input type="text" className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-[10px] font-black text-slate-700 outline-none" placeholder="닉네임 (미입력 시 익명)" value={nickname} onChange={(e) => setNickname(e.target.value)} />
+                                    <form onSubmit={handleCheerSubmit} className="flex gap-2">
+                                        <input type="text" className="flex-1 bg-slate-100 border-none rounded-xl px-4 py-3 text-sm font-bold text-slate-900 outline-none ring-1 ring-slate-200 focus:ring-2 focus:ring-indigo-600" placeholder="응원을 보내세요!" value={newCheer} onChange={(e) => setNewCheer(e.target.value)} />
+                                        <button type="submit" className="bg-indigo-600 text-white p-3 rounded-xl shadow-lg active:scale-95"><i data-lucide="send" className="w-5 h-5"></i></button>
+                                    </form>
                                 </div>
                             </div>
                         )}
                     </main>
 
                     {showSuccessModal && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md">
-                            <div className="bg-white rounded-[2.5rem] p-8 max-w-xs w-full text-center shadow-2xl border-4 border-yellow-400 animate-in zoom-in">
-                                <h3 className="text-xl font-black text-gray-900 mb-2 italic">인증 완료!</h3>
-                                <p className="text-sm text-indigo-600 font-black mb-6 leading-relaxed">"{randomMessage}"</p>
-                                <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden"><div className="h-full bg-indigo-600 animate-loading"></div></div>
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+                            <div className="bg-white rounded-[2.5rem] p-8 max-w-xs w-full text-center shadow-2xl animate-in zoom-in">
+                                <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4 animate-bounce"><i data-lucide="sparkles" className="text-yellow-600"></i></div>
+                                <h3 className="text-xl font-black text-slate-900 mb-2 italic">인증 성공!</h3>
+                                <p className="text-sm text-indigo-600 font-bold mb-6 italic">"{randomMessage}"</p>
+                                <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-indigo-600 animate-loading"></div></div>
                             </div>
                         </div>
                     )}
 
-                    <nav className="bg-white/70 backdrop-blur-xl border-t border-indigo-50/50 fixed bottom-0 left-0 right-0 max-w-md mx-auto z-40 pb-2">
-                        <div className="flex justify-around items-center h-16 px-4">
-                            <button onClick={() => setActiveTab('home')} className={`flex flex-col items-center gap-1 ${activeTab === 'home' ? 'text-indigo-600 scale-110' : 'text-indigo-200'}`}><i data-lucide="calendar"></i><span className="text-[9px] font-black uppercase tracking-tighter">FEED</span></button>
-                            <button onClick={() => setActiveTab('study')} className={`flex flex-col items-center gap-1 ${activeTab === 'study' ? 'text-indigo-600 scale-110' : 'text-indigo-200'}`}><div className={`p-2 rounded-xl ${activeTab === 'study' ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-300'}`}><i data-lucide="book-open"></i></div><span className="text-[9px] font-black uppercase tracking-tighter">STUDY</span></button>
-                            <button onClick={() => setActiveTab('cheer')} className={`flex flex-col items-center gap-1 ${activeTab === 'cheer' ? 'text-indigo-600 scale-110' : 'text-indigo-200'}`}><i data-lucide="message-square"></i><span className="text-[9px] font-black uppercase tracking-tighter">CHEER</span></button>
+                    <nav className="bg-white/80 backdrop-blur-xl border-t border-slate-100 fixed bottom-0 left-0 right-0 max-w-md mx-auto z-40">
+                        <div className="flex justify-around items-center h-20 px-6">
+                            <button onClick={() => setActiveTab('home')} className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'home' ? 'text-indigo-600 scale-110' : 'text-slate-300'}`}><i data-lucide="calendar"></i><span className="text-[8px] font-black uppercase">FEED</span></button>
+                            <button onClick={() => setActiveTab('study')} className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'study' ? 'text-indigo-600 scale-110' : 'text-slate-300'}`}><div className={`p-3 rounded-2xl shadow-lg ${activeTab === 'study' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-400'}`}><i data-lucide="book-open"></i></div><span className="text-[8px] font-black uppercase">STUDY</span></button>
+                            <button onClick={() => setActiveTab('cheer')} className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'cheer' ? 'text-indigo-600 scale-110' : 'text-slate-300'}`}><i data-lucide="message-square"></i><span className="text-[8px] font-black uppercase">CHEER</span></button>
                         </div>
                     </nav>
                 </div>
@@ -318,10 +366,10 @@
         const root = ReactDOM.createRoot(document.getElementById('root'));
         root.render(<App />);
         
-        // Icon initialization helper
+        // Icon initialization
         const initIcons = () => lucide.createIcons();
         window.addEventListener('load', initIcons);
-        setInterval(initIcons, 500); // For dynamic elements
+        setInterval(initIcons, 500);
     </script>
 </body>
 </html>
